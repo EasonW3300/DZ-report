@@ -1,15 +1,15 @@
 services:
   postgres:
-    image: postgres:16
+    image: cinks8rndq3a20oujj.xuanyuan.run/bitnami/postgresql:latest
     container_name: report_jw_postgres
     environment:
-      POSTGRES_USER: report_jw
-      POSTGRES_PASSWORD: report_jw_pass
-      POSTGRES_DB: report_jw
+      POSTGRESQL_USERNAME: report_jw
+      POSTGRESQL_PASSWORD: report_jw_pass
+      POSTGRESQL_DATABASE: report_jw
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/bitnami/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U report_jw"]
       interval: 10s
@@ -17,7 +17,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: cinks8rndq3a20oujj.xuanyuan.run/library/redis:latest
     container_name: report_jw_redis
     ports:
       - "6379:6379"
@@ -30,7 +30,7 @@ services:
       retries: 5
 
   chroma:
-    image: chromadb/chroma:latest
+    image: cinks8rndq3a20oujj.xuanyuan.run/chromadb/chroma:latest
     container_name: report_jw_chroma
     ports:
       - "8001:8000"
