@@ -55,6 +55,42 @@ async def classify_labels(text: str | None) -> list[str]:
     return []
 
 
+def _clean_llm_output(text: str | None) -> str | None:
+    if not text:
+        return None
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        code_match = re.search(r"```(?:\w*)\n?(.*?)```", cleaned, re.DOTALL)
+        if code_match:
+            cleaned = code_match.group(1).strip()
+
+    thinking_patterns = [
+        r"^.*?思考[：:]*\n",
+        r"^.*?让我.*?\n",
+        r"^.*?我需要.*?\n",
+        r"^.*?分析.*?\n",
+        r"^.*?用户要求.*?\n",
+    ]
+    for pattern in thinking_patterns:
+        cleaned = re.sub(pattern, "", cleaned, count=1, flags=re.DOTALL)
+
+    lines = cleaned.split("\n")
+    content_lines = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            content_lines.append(line)
+            continue
+        if any(kw in stripped for kw in ["我需要", "让我", "用户要求", "用户明确", "思考过程"]):
+            continue
+        if stripped.startswith(("首先", "其次", "最后", "以下", "根据用户")) and len(stripped) < 30:
+            continue
+        content_lines.append(line)
+
+    result = "\n".join(content_lines).strip()
+    return result if result else cleaned
+
+
 async def generate_violation_summary(text: str | None) -> str | None:
     if not text:
         return None
@@ -65,7 +101,7 @@ async def generate_violation_summary(text: str | None) -> str | None:
 
     prompt = VIOLATION_FACTS_SUMMARY_PROMPT.format(text=text[:3000])
     response = await call_llm_with_retry(llm, prompt)
-    return response.strip() if response else None
+    return _clean_llm_output(response)
 
 
 async def generate_problem_induction(text: str | None) -> list[str]:
