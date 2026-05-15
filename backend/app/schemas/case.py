@@ -36,6 +36,8 @@ class CaseCreate(BaseModel):
     raw_violation_behavior: str | None = Field(None, description="原始违纪行为字段")
     raw_duty_violation: str | None = Field(None, description="原始职务违法犯罪行为字段")
     raw_other_violation: str | None = Field(None, description="原始其他违法犯罪行为字段")
+    parse_status: str = Field("pending", description="解析状态: pending/completed/failed")
+    parse_error: str | None = Field(None, description="解析错误信息")
 
 
 class CaseUpdate(BaseModel):
