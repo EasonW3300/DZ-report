@@ -5,7 +5,7 @@ from app.schemas.case import RegionMappingCreate, RegionMappingResponse
 from app.services.case_service import (
     create_region_mapping, list_region_mappings, init_region_mappings,
 )
-from app.core.region import ALL_REGIONS, REGION_GROUPS, extract_region, resolve_region_group
+from app.core.region import ALL_REGIONS, extract_region
 
 router = APIRouter(prefix="/regions", tags=["regions"])
 
@@ -32,11 +32,6 @@ async def extract_region_api(unit_name: str):
     if not region:
         raise HTTPException(status_code=404, detail=f"无法从 '{unit_name}' 提取区域信息")
     return {"unit_name": unit_name, "region": region}
-
-
-@router.get("/groups")
-async def list_region_groups_api():
-    return REGION_GROUPS
 
 
 @router.get("/all")
