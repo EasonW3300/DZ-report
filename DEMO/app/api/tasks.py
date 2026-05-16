@@ -121,13 +121,27 @@ async def get_task(task_id: str):
 async def task_progress(task_id: str):
     pm = ProgressManager()
     state = pm.get(task_id)
+
     if not state:
-        state = pm.create(task_id)
+        async with async_session() as db:
+            result = await db.execute(select(Task).where(Task.id == task_id))
+            task = result.scalar_one_or_none()
+            if not task:
+                raise HTTPException(status_code=404, detail="Task not found")
+
+            state = pm.create(task_id)
+            state.status = task.status
+            state.total_cases = task.total_cases
+            state.parsed_cases = task.total_cases
+            state.labeled_cases = task.total_cases
+            if task.status == "done":
+                state.current_stage_detail = "全部处理完成！"
+                state.reports_total = 0
+                state.reports_done = 0
 
     async def event_generator():
         q = pm.subscribe(task_id)
-        if state:
-            yield {"event": "progress", "data": json.dumps(state.to_dict())}
+        yield {"event": "progress", "data": json.dumps(state.to_dict())}
 
         try:
             while True:

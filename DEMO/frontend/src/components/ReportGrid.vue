@@ -33,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { ReportSummary } from '../types'
 
 const TOWNS = ['那大镇','和庆镇','南丰镇','大成镇','雅星镇','兰洋镇','光村镇','木棠镇','海头镇','峨蔓镇','王五镇','白马井镇','中和镇','排浦镇','东成镇','新州镇']
@@ -45,8 +46,8 @@ function findReport(region: string): ReportSummary {
   return props.reports.find(r => r.region === region) || { region, case_count: 0, status: 'pending' as const }
 }
 
-const towns = TOWNS.map(findReport)
-const offices = OFFICES.map(findReport)
+const towns = computed(() => TOWNS.map(findReport))
+const offices = computed(() => OFFICES.map(findReport))
 
 function btnClass(report: ReportSummary) {
   if (report.status === 'done') return 'bg-white border border-[#0f3460] hover:bg-blue-50 cursor-pointer'
