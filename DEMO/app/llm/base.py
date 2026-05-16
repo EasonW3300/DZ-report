@@ -1,5 +1,9 @@
+from __future__ import annotations
+
 import asyncio
 import logging
+from typing import Optional
+
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
 from app.config import get_settings
@@ -7,7 +11,7 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 
-def create_light_llm() -> BaseChatModel | None:
+def create_light_llm() -> Optional[BaseChatModel]:
     settings = get_settings()
     if not settings.LLM_LIGHT_URL or not settings.LLM_LIGHT_MODEL:
         logger.warning("轻量LLM未配置（LLM_LIGHT_URL/LLM_LIGHT_MODEL），LLM增强功能不可用")
@@ -22,7 +26,7 @@ def create_light_llm() -> BaseChatModel | None:
     )
 
 
-def create_heavy_llm() -> BaseChatModel | None:
+def create_heavy_llm() -> Optional[BaseChatModel]:
     settings = get_settings()
     if not settings.LLM_HEAVY_URL or not settings.LLM_HEAVY_MODEL:
         logger.warning("高质量LLM未配置（LLM_HEAVY_URL/LLM_HEAVY_MODEL），高质量生成功能不可用")
@@ -40,9 +44,9 @@ def create_heavy_llm() -> BaseChatModel | None:
 async def call_llm_with_retry(
     llm: BaseChatModel,
     prompt: str,
-    max_retries: int | None = None,
-    retry_delay: float | None = None,
-) -> str | None:
+    max_retries: Optional[int] = None,
+    retry_delay: Optional[float] = None,
+) -> Optional[str]:
     settings = get_settings()
     retries = max_retries if max_retries is not None else settings.LLM_MAX_RETRIES
     delay = retry_delay if retry_delay is not None else settings.LLM_RETRY_DELAY
