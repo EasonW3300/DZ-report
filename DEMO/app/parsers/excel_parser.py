@@ -13,6 +13,8 @@ EXCEL_COLUMN_MAPPING: dict[str, str] = {
     "编号": "case_id",
     "填报单位名称": "raw_unit_name",
     "姓名": "name",
+    "被调查人": "name",
+    "工作单位及职务": "position",
     "立案时间": "filing_date",
     "结案时间": "closing_date",
     "案件来源": "case_source",
@@ -55,7 +57,7 @@ def _safe_date(value) -> date | None:
         s = value.strip()
         if not s:
             return None
-        for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y年%m月%d日", "%Y.%m.%d"):
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%Y/%m/%d", "%Y年%m月%d日", "%Y.%m.%d"):
             try:
                 return datetime.strptime(s, fmt).date()
             except ValueError:

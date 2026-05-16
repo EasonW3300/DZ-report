@@ -41,9 +41,6 @@ async def create_task(file: UploadFile = File(...)):
     with open(file_path, "wb") as f:
         f.write(file_bytes)
 
-    async with asyncio.get_event_loop().run_in_executor(None, lambda: None):
-        pass
-
     from app.database import async_session
     async with async_session() as db:
         task = Task(

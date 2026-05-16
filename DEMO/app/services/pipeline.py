@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import select, update
@@ -19,6 +20,16 @@ from app.reporters.report_generator import generate_region_report
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+
+def _sanitize_for_json(obj):
+    if isinstance(obj, date):
+        return obj.isoformat()
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_for_json(v) for v in obj]
+    return obj
 
 
 async def run_pipeline(task_id: str):
@@ -73,13 +84,13 @@ async def _stage_parsing(task_id: str, pm: ProgressManager):
                 region=region,
                 name=data.get("name"),
                 unit=data.get("raw_unit_name"),
-                position=None,
+                position=data.get("position"),
                 rank_type=data.get("rank"),
                 case_source=data.get("case_source"),
                 party_discipline_penalty=data.get("party_discipline"),
                 filing_year=None,
                 hearing_report=data.get("hearing_report"),
-                raw_data=data,
+                raw_data=_sanitize_for_json(data),
                 label_status="pending",
             )
 
