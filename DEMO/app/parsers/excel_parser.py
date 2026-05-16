@@ -1,6 +1,10 @@
+from __future__ import annotations
+
 import io
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Optional, Tuple, List, Dict
+
 import pandas as pd
 
 
