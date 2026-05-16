@@ -55,3 +55,9 @@ chroma_data/
 # Trae internal
 .trae/
 .omc/
+
+# Brainstorm visual companion
+.superpowers/
+
+# Uploads
+DEMO/uploads/
