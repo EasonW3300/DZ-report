@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Optional
 
 from langchain_core.language_models import BaseChatModel
@@ -9,6 +10,18 @@ from langchain_openai import ChatOpenAI
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+_THINK_PATTERN = re.compile(
+    r"<think>.*?</think>",
+    re.DOTALL,
+)
+
+
+def strip_think_tags(text: str) -> str:
+    if not text:
+        return text
+    cleaned = _THINK_PATTERN.sub("", text)
+    return cleaned.strip()
 
 
 def create_light_llm() -> Optional[BaseChatModel]:
@@ -55,7 +68,8 @@ async def call_llm_with_retry(
         try:
             from langchain_core.messages import HumanMessage
             response = await llm.ainvoke([HumanMessage(content=prompt)])
-            return response.content
+            result = response.content
+            return strip_think_tags(result)
         except Exception as e:
             if attempt < retries:
                 wait_time = delay * (2 ** attempt)
