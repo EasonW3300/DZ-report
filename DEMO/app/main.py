@@ -1,21 +1,19 @@
+from __future__ import annotations
+
+import logging
 import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from app.api.demo import router as demo_router
 
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+from app.api.tasks import router as tasks_router
+from app.api.reports import router as reports_router
+from app.database import init_db, check_db_connection
 
-STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
-os.makedirs(STATIC_DIR, exist_ok=True)
+logger = logging.getLogger(__name__)
 
-app = FastAPI(
-    title="DEMO镇级总结案例报告",
-    description="接收Excel下载URL和用户要求，生成指定镇的纯文本总结案例报告",
-    version="1.0.0",
-)
+app = FastAPI(title="儋州市镇级违纪违法案件批量总结报告系统", version="3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,11 +23,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(demo_router, prefix="/api/demo")
+app.include_router(tasks_router)
+app.include_router(reports_router)
 
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+
+@app.on_event("startup")
+async def startup():
+    logging.basicConfig(level=logging.INFO)
+    logger.info("Starting DEMO V3...")
+
+    db_ok = await check_db_connection()
+    if db_ok:
+        await init_db()
+        logger.info("Database initialized successfully")
+    else:
+        logger.warning("Database connection failed, tables will not be created")
 
 
-@app.get("/")
-async def serve_index():
-    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+@app.get("/api/health")
+async def health():
+    db_ok = await check_db_connection()
+    return {"status": "ok" if db_ok else "degraded", "database": db_ok}
+
+
+frontend_dist = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+if os.path.isdir(frontend_dist):
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
