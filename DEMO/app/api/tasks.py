@@ -123,6 +123,7 @@ async def task_progress(task_id: str):
     state = pm.get(task_id)
 
     if not state:
+        from app.database import async_session
         async with async_session() as db:
             result = await db.execute(select(Task).where(Task.id == task_id))
             task = result.scalar_one_or_none()
