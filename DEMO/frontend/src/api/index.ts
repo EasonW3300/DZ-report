@@ -25,3 +25,8 @@ export async function getReports(taskId: string): Promise<ReportSummary[]> {
 export async function getReportContent(taskId: string, region: string): Promise<ReportDetail> {
   return request<ReportDetail>(`/tasks/${taskId}/reports/${encodeURIComponent(region)}`)
 }
+
+export async function deleteTask(taskId: string): Promise<void> {
+  const res = await fetch(`${BASE}/tasks/${taskId}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`API error: ${res.status}`)
+}

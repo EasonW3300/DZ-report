@@ -5,6 +5,7 @@
       :active-task-id="activeTaskId"
       @select="switchTask"
       @upload="handleUpload"
+      @remove="handleRemove"
     />
 
     <div class="flex-1 flex flex-col overflow-hidden">
@@ -66,7 +67,7 @@ import ProgressPanel from '../components/ProgressPanel.vue'
 import ReportGrid from '../components/ReportGrid.vue'
 import ReportContent from '../components/ReportContent.vue'
 
-const { tasks, activeTaskId, reports, loadTasks, loadReports, switchTask } = useTask()
+const { tasks, activeTaskId, reports, loadTasks, loadReports, switchTask, removeTask } = useTask()
 const { progress, connect, disconnect } = useSSE()
 
 const selectedRegion = ref<string | null>(null)
@@ -112,6 +113,20 @@ async function selectRegion(region: string) {
     reportDetail.value = await getReportContent(activeTaskId.value, region)
   } catch {
     reportDetail.value = null
+  }
+}
+
+async function handleRemove(taskId: string) {
+  try {
+    disconnect()
+    await removeTask(taskId)
+    selectedRegion.value = null
+    reportDetail.value = null
+    if (activeTaskId.value) {
+      connect(activeTaskId.value)
+    }
+  } catch (e) {
+    alert('删除失败: ' + (e as Error).message)
   }
 }
 

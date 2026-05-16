@@ -8,12 +8,12 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from app.database import get_db
-from app.models import Task, Report
+from app.models import Task, Report, Case
 from app.progress import ProgressManager
 from app.services.pipeline import run_pipeline
 
@@ -115,6 +115,34 @@ async def get_task(task_id: str):
                 for r in reports
             ],
         }
+
+
+@router.delete("/{task_id}")
+async def delete_task(task_id: str):
+    from app.database import async_session
+    import shutil
+
+    async with async_session() as db:
+        result = await db.execute(select(Task).where(Task.id == task_id))
+        task = result.scalar_one_or_none()
+        if not task:
+            raise HTTPException(status_code=404, detail="Task not found")
+
+        file_path = task.file_path
+
+        await db.execute(delete(Report).where(Report.task_id == task_id))
+        await db.execute(delete(Case).where(Case.task_id == task_id))
+        await db.delete(task)
+        await db.commit()
+
+    pm = ProgressManager()
+    pm.remove(task_id)
+
+    upload_dir = os.path.join(UPLOAD_DIR, task_id)
+    if os.path.isdir(upload_dir):
+        shutil.rmtree(upload_dir, ignore_errors=True)
+
+    return {"detail": "deleted"}
 
 
 @router.get("/{task_id}/progress")

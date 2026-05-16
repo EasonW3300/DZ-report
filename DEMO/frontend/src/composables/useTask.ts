@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { Task, ReportSummary } from '../types'
-import { getTasks, getReports } from '../api'
+import { getTasks, getReports, deleteTask } from '../api'
 
 export function useTask() {
   const tasks = ref<Task[]>([])
@@ -34,5 +34,17 @@ export function useTask() {
     loadReports(taskId)
   }
 
-  return { tasks, activeTaskId, reports, loading, loadTasks, loadReports, switchTask }
+  async function removeTask(taskId: string) {
+    await deleteTask(taskId)
+    tasks.value = tasks.value.filter(t => t.id !== taskId)
+    if (activeTaskId.value === taskId) {
+      activeTaskId.value = tasks.value.length > 0 ? tasks.value[0].id : null
+      reports.value = []
+      if (activeTaskId.value) {
+        loadReports(activeTaskId.value)
+      }
+    }
+  }
+
+  return { tasks, activeTaskId, reports, loading, loadTasks, loadReports, switchTask, removeTask }
 }
