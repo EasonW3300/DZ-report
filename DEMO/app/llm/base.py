@@ -50,7 +50,7 @@ def create_heavy_llm() -> Optional[BaseChatModel]:
         api_key=settings.LLM_HEAVY_API_KEY or "not-needed",
         model=settings.LLM_HEAVY_MODEL,
         temperature=0.3,
-        max_tokens=4096,
+        max_tokens=8192,
     )
 
 

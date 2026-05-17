@@ -197,44 +197,52 @@ async def _stage_generating(task_id: str, pm: ProgressManager):
               current_stage_detail=f"共需生成 {total_reports} 份报告")
 
     done_reports = 0
-    for region in regions_with_cases:
-        cases = region_cases[region]
-        pm.update(task_id,
-                  current_stage_detail=f"正在生成「{region}」案件总结报告（第 {done_reports + 1}/{total_reports} 个）")
+    report_semaphore = asyncio.Semaphore(3)
 
-        try:
-            result = await generate_region_report(region, cases)
+    async def _generate_one_region(region: str, cases: list):
+        nonlocal done_reports
+        async with report_semaphore:
+            pm.update(task_id,
+                      current_stage_detail=f"正在生成「{region}」案件总结报告（第 {done_reports + 1}/{total_reports} 个）")
 
-            async with async_session() as db:
-                report = Report(
-                    task_id=task_id,
-                    region=region,
-                    chapter1=result.get("chapter1", ""),
-                    chapter2=result.get("chapter2", ""),
-                    chapter3=result.get("chapter3", ""),
-                    chapter4=result.get("chapter4", ""),
-                    full_report=result.get("full_report", ""),
-                    case_count=result.get("case_count", len(cases)),
-                    status="done",
-                )
-                db.add(report)
-                await db.commit()
+            try:
+                result = await generate_region_report(region, cases)
 
-        except Exception as e:
-            logger.error(f"Failed to generate report for {region}: {e}")
-            async with async_session() as db:
-                report = Report(
-                    task_id=task_id,
-                    region=region,
-                    case_count=len(cases),
-                    status="failed",
-                    error_message=str(e),
-                )
-                db.add(report)
-                await db.commit()
+                async with async_session() as db:
+                    report = Report(
+                        task_id=task_id,
+                        region=region,
+                        chapter1=result.get("chapter1", ""),
+                        chapter2=result.get("chapter2", ""),
+                        chapter3=result.get("chapter3", ""),
+                        chapter4=result.get("chapter4", ""),
+                        full_report=result.get("full_report", ""),
+                        case_count=result.get("case_count", len(cases)),
+                        status="done",
+                    )
+                    db.add(report)
+                    await db.commit()
 
-        done_reports += 1
-        pm.update(task_id, reports_done=done_reports)
+            except Exception as e:
+                logger.error(f"Failed to generate report for {region}: {e}")
+                async with async_session() as db:
+                    report = Report(
+                        task_id=task_id,
+                        region=region,
+                        case_count=len(cases),
+                        status="failed",
+                        error_message=str(e),
+                    )
+                    db.add(report)
+                    await db.commit()
+
+            done_reports += 1
+            pm.update(task_id, reports_done=done_reports)
+
+    await asyncio.gather(*[
+        _generate_one_region(region, region_cases[region])
+        for region in regions_with_cases
+    ])
 
     pm.update(task_id, reports_done=done_reports,
               current_stage_detail=f"报告生成完成，共生成 {done_reports} 份报告")

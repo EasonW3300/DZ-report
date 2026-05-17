@@ -78,6 +78,8 @@ const activeTask = computed(() => tasks.value.find(t => t.id === activeTaskId.va
 const doneReports = computed(() => reports.value.filter(r => r.status === 'done'))
 
 watch(activeTaskId, (id) => {
+  selectedRegion.value = null
+  reportDetail.value = null
   if (id) {
     connect(id)
     loadReports(id)

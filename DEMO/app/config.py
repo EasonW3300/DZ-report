@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     PARSE_MAX_CONCURRENCY: int = 5
     LLM_MAX_RETRIES: int = 3
     LLM_RETRY_DELAY: float = 2.0
-    LLM_LABEL_CONCURRENCY: int = 5
+    LLM_LABEL_CONCURRENCY: int = 10
     LLM_LABEL_BATCH_SIZE: int = 10
 
     APP_HOST: str = "0.0.0.0"
