@@ -2,24 +2,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Optional
 
 from app.config import get_settings
-from app.llm.base import create_light_llm, create_heavy_llm, call_llm_with_retry
+from app.llm.base import create_heavy_llm, call_llm_with_retry
 from app.models import Case
+from app.prompts import load_prompt
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
-
-PROMPTS_DIR = Path(__file__).parent / "prompts"
-
-CHAPTER_FILES = {
-    1: "chapter1.txt",
-    2: "chapter2.txt",
-    3: "chapter3.txt",
-    4: "chapter4.txt",
-}
 
 CHAPTER_QUESTIONS = {
     1: "请生成该镇案件总体情况分析",
@@ -29,14 +20,6 @@ CHAPTER_QUESTIONS = {
 }
 
 CASES_THRESHOLD = 20
-
-
-def _load_chapter_prompt(chapter_num: int) -> str:
-    filename = CHAPTER_FILES[chapter_num]
-    path = PROMPTS_DIR / filename
-    if not path.exists():
-        raise FileNotFoundError(f"Chapter prompt not found: {path}")
-    return path.read_text(encoding="utf-8")
 
 
 def format_cases_for_prompt(cases: list) -> str:
@@ -180,15 +163,12 @@ async def _summarize_cases(cases: list, llm) -> str:
     batch_size = 30
     all_summaries = [stats]
 
+    template = load_prompt("case_summary")
+
     for i in range(0, len(cases), batch_size):
         batch = cases[i:i + batch_size]
         batch_text = format_cases_for_prompt(batch)
-        prompt = (
-            "/no_think\n"
-            "请对以下案件数据进行归纳总结，提取关键统计信息和典型特征。"
-            "输出格式要求：按类别列出统计结果，标注典型案件编号。不要输出分析建议，只做客观归纳。\n\n"
-            f"{batch_text}"
-        )
+        prompt = template.format(batch_text=batch_text)
         result = await call_llm_with_retry(llm, prompt)
         if result:
             all_summaries.append(result)
@@ -201,7 +181,7 @@ async def generate_chapter(
     cases_text: str,
     llm=None,
 ) -> Optional[str]:
-    template = _load_chapter_prompt(chapter_num)
+    template = load_prompt(f"chapter{chapter_num}")
     question = CHAPTER_QUESTIONS[chapter_num]
     prompt = "/no_think\n" + template.format(question=question, mcpResult=cases_text)
 

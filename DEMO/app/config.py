@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     LLM_HEAVY_API_KEY: str = ""
     LLM_HEAVY_MODEL: str = ""
 
-    DATABASE_URL: str = "mysql+aiomysql://root:root@localhost:3306/demo_v3"
+    DATABASE_URL: str = "mysql+asyncmy://root:root@localhost:3306/demo_v3"
 
     PARSE_BATCH_SIZE: int = 15
     PARSE_MAX_CONCURRENCY: int = 5
