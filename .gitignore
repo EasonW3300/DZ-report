@@ -61,3 +61,22 @@ chroma_data/
 
 # Uploads
 DEMO/uploads/
+
+# Deploy packages (too large for Git)
+*/deploy_package/wheels/
+*/deploy_package_x86/wheels/
+
+# Database files
+*.db
+
+# Docs/specs (internal)
+.claude/
+docs/superpowers/
+
+# Misc
+*.doc
+*.docx
+*.zip
+
+# JW_event (duplicate directory)
+JW_event/

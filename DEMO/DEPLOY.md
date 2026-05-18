@@ -1,41 +1,30 @@
 # 儋州市镇级违纪违法案件批量总结报告系统 — 部署说明
 
-版本：V3.0 | 日期：2026-05-18
+版本：V3.1 | 日期：2026-05-18
 
 ---
 
 ## 总流程概括
 
 ```bash
-# 1. 创建数据库（MySQL 中执行）
-CREATE DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+# 1. 确保 MySQL 已运行，创建数据库
+mysql -u root -p -e "CREATE DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-# 2. 获取代码
-git clone https://github.com/EasonW3300/report_JW.git
-cd report_JW/DEMO
+# 2. 将部署包复制到服务器并进入目录
+cp -r /media/cdrom/deploy_package /opt/demo-report
+cd /opt/demo-report
 
-# 3. 创建并激活虚拟环境
-python -m venv venv
-source venv/bin/activate
+# 3. 执行一键部署
+bash deploy.sh
 
-# 4. 安装后端依赖
-pip install -r requirements.txt
+# 4. 首次部署需编辑 .env 配置（数据库连接信息、LLM API Key）
+vim .env
 
-# 5. 配置 .env（数据库连接串 + LLM 配置）
+# 5. 再次启动
+bash deploy.sh
 
-# 6. 构建前端（必须在启动后端之前）
-cd frontend
-npm install
-npm run build
-cd ..
-
-# 7. 启动后端
-uvicorn app.main:app --host 0.0.0.0 --port 8001
-
-# 8. 访问 http://IP:8001
+# 6. 访问 http://IP:8001
 ```
-
-> 步骤 6 必须在步骤 7 之前执行。后端启动时会检测 `frontend/dist/` 目录并挂载为静态文件服务，若启动时该目录不存在则前端无法访问，需重启后端才能生效。
 
 ---
 
@@ -47,9 +36,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001
 
 技术栈：
 
-- 后端：Python 3.9 + FastAPI + SQLAlchemy async
+- 后端：Python 3.12 + FastAPI + SQLAlchemy async
 - 前端：Vue 3 + TypeScript + Tailwind CSS 4
-- 数据库：MySQL 8.0（asyncmy 异步驱动）
+- 数据库：MySQL 8.0+（asyncmy 异步驱动，直接部署）
 - LLM：OpenAI 兼容接口（当前配置为 MiniMax M2.5）
 
 ---
@@ -60,37 +49,65 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001
 
 | 软件 | 版本 | 备注 |
 |------|------|------|
-| Python | 3.9.x | 3.10+ 未验证 |
-| Node.js | >= 18.x | 仅构建前端时需要 |
-| npm | >= 9.x | 随 Node.js 安装 |
-| MySQL | >= 8.0 | 需提前运行 |
+| Python | 3.12+ | 推荐 3.12 |
+| Node.js | >= 18.x | 仅构建前端时需要，离线部署不需要 |
+| npm | >= 9.x | 随 Node.js 安装，离线部署不需要 |
+| MySQL | >= 8.0 | 直接部署，需提前运行 |
 
 ### 2.2 网络要求
 
 服务器需能访问 LLM API 地址。当前配置为 `https://api.minimaxi.com`，如切换供应商需确保对应地址可达。
 
+### 2.3 ARM64 兼容性
+
+本系统完全兼容 ARM64 (aarch64) 架构，具体分析：
+
+| 组件 | ARM64 兼容性 | 说明 |
+|------|-------------|------|
+| Python | ✅ | 官方提供 ARM64 版本 |
+| FastAPI / SQLAlchemy | ✅ | 纯 Python 包，架构无关 |
+| pandas / numpy | ✅ | PyPI 提供 manylinux_aarch64 预编译 wheel |
+| asyncmy | ✅ | 纯 Python 包 |
+| cryptography | ✅ | PyPI 提供 aarch64 wheel |
+| greenlet | ✅ | PyPI 提供 aarch64 wheel |
+| MySQL | ✅ | 官方提供 ARM64 安装包 |
+| 前端 (Vue/JS) | ✅ | 预构建后为纯静态文件，架构无关 |
+
+> **注意**：打包时需下载 `manylinux2014_aarch64` 平台的 Python wheel。
+
 ---
 
-## 三、获取代码
+## 三、获取部署包
 
-```bash
-git clone https://github.com/EasonW3300/report_JW.git
-cd report_JW/DEMO
-```
+通过光盘/U盘获取离线部署包，参见第十三章「离线打包部署」。
 
-后文所有路径均相对于 `DEMO/` 目录。
+后文所有路径均相对于部署包根目录。
 
 ---
 
 ## 四、数据库
 
-### 4.1 创建数据库
+> **正式环境说明**：目标服务器 MySQL 为直接部署（非 Docker），需确保 MySQL 服务已安装并运行。
+
+### 4.1 确认 MySQL 运行状态
+
+```bash
+# 检查 MySQL 服务状态
+systemctl status mysql
+# 或
+systemctl status mysqld
+
+# 如未启动，执行：
+systemctl start mysql
+```
+
+### 4.2 创建数据库
 
 ```sql
 CREATE DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 4.2 建表语句
+### 4.3 建表语句
 
 后端启动时会通过 SQLAlchemy 自动建表，但如需手动执行，以下为完整建表 SQL：
 
@@ -176,7 +193,7 @@ CREATE TABLE IF NOT EXISTS reports (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-### 4.3 数据库用户（可选）
+### 4.4 数据库用户（可选）
 
 如需创建专用用户：
 
@@ -184,6 +201,17 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE USER 'demo_user'@'%' IDENTIFIED BY '密码';
 GRANT ALL PRIVILEGES ON demo_v3.* TO 'demo_user'@'%';
 FLUSH PRIVILEGES;
+```
+
+### 4.5 字符集与连接验证
+
+```bash
+# 验证 MySQL 字符集
+mysql -u root -p -e "SHOW VARIABLES LIKE 'character_set_server';"
+# 应显示 utf8mb4
+
+# 验证数据库可连接
+mysql -u root -p -e "USE demo_v3; SHOW TABLES;"
 ```
 
 ---
@@ -216,7 +244,7 @@ pip install greenlet --only-binary=:all:
 在 `DEMO/` 目录下创建 `.env` 文件：
 
 ```env
-# 数据库（格式：mysql+asyncmy://用户名:密码@主机:端口/数据库名）
+# 数据库（直接部署 MySQL，格式：mysql+asyncmy://用户名:密码@主机:端口/数据库名）
 DATABASE_URL=mysql+asyncmy://root:密码@localhost:3306/demo_v3
 
 # LLM 轻量模型（打标）
@@ -229,6 +257,8 @@ LLM_HEAVY_URL=https://api.minimaxi.com/v1
 LLM_HEAVY_API_KEY=你的API密钥
 LLM_HEAVY_MODEL=MiniMax-M2.5-highspeed
 ```
+
+> **DATABASE_URL 配置说明**：正式环境 MySQL 为直接部署，请根据实际情况修改用户名、密码、主机地址和端口。如果 MySQL 与应用在同一台服务器，主机填 `localhost`；如果 MySQL 在独立服务器，主机填对应 IP 地址。
 
 配置项说明：
 
@@ -468,6 +498,9 @@ nohup uvicorn app.main:app --host 0.0.0.0 --port 8001 > server.log 2>&1 &
 | 表不存在 | 首次启动未自动建表 | 重启后端，或手动执行第四章建表 SQL |
 | 字符集乱码 | 未使用 utf8mb4 | ALTER DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; |
 | 连接池耗尽 | 高并发 | 调整 database.py 中 pool_size 和 max_overflow |
+| 连接被拒绝 | MySQL 未启动或端口不对 | 检查 systemctl status mysql，确认端口 3306 |
+| 认证失败 | 用户名或密码错误 | 检查 .env 中 DATABASE_URL 的用户名密码 |
+| 远程连接失败 | MySQL 未授权远程访问 | GRANT 权限或修改 bind-address |
 
 ---
 
@@ -518,8 +551,8 @@ DEMO/
 
 ## 十二、部署检查清单
 
-- [ ] MySQL 运行中，demo_v3 数据库已创建，3张表已建好
-- [ ] .env 文件已配置（数据库连接串、LLM API Key）
+- [ ] MySQL 已直接部署并运行，demo_v3 数据库已创建
+- [ ] .env 文件已配置（DATABASE_URL 指向实际 MySQL 连接信息、LLM API Key）
 - [ ] pip install -r requirements.txt 执行成功
 - [ ] cd frontend && npm install && npm run build 执行成功
 - [ ] frontend/dist/ 目录存在且包含 index.html
@@ -528,3 +561,169 @@ DEMO/
 - [ ] 浏览器访问 http://IP:8001 显示前端页面
 - [ ] 上传测试 Excel 后可走完3阶段流程
 - [ ] 报告内容可正常查看和下载
+
+---
+
+## 十三、离线打包部署（光盘/U盘）
+
+适用于内网环境，在开发机上打包，刻录光盘后带到目标 ARM64 服务器部署。
+
+> **正式环境说明**：目标服务器 MySQL 为直接部署（非 Docker），因此打包时无需包含 Docker MySQL 镜像，部署时也无需 Docker。
+
+### 13.1 打包前准备（开发机，Windows）
+
+确保开发机已安装：
+- Python 3.12+
+- Node.js 18+（用于构建前端）
+- 网络可访问 PyPI
+
+### 13.2 执行打包
+
+在 `DEMO/` 目录下执行：
+
+```bash
+package.bat
+```
+
+脚本自动完成以下步骤：
+
+| 步骤 | 操作 | 产出 |
+|------|------|------|
+| 1 | 构建前端 | `frontend/dist/` |
+| 2 | 下载 ARM64 Python wheel | `deploy_package/wheels/` |
+| 3 | 复制后端代码和 Prompt | `deploy_package/app/`, `deploy_package/prompts/` |
+| 4 | 复制前端构建产物 | `deploy_package/frontend/dist/` |
+| 5 | 生成一键部署脚本 | `deploy_package/deploy.sh` |
+
+### 13.3 打包产物目录结构
+
+```
+deploy_package/
+├── app/                     后端代码
+├── prompts/                 Prompt 文件
+├── frontend/dist/           前端构建产物（静态文件）
+├── wheels/                  Python 依赖 wheel（ARM64）
+├── requirements.txt         依赖清单
+├── .env.example             环境变量模板
+└── deploy.sh                一键部署脚本
+```
+
+### 13.4 刻录光盘
+
+将 `deploy_package/` 整个目录刻录到光盘或复制到 U 盘。
+
+### 13.5 目标服务器部署（Linux ARM64）
+
+#### 前置条件
+
+目标服务器需预装：
+
+| 软件 | 版本 | 安装方式 |
+|------|------|---------|
+| Python 3 | 3.12+ | `sudo apt install python3 python3-venv` 或 `sudo yum install python3` |
+| MySQL | 8.0+ | 直接部署，需提前安装并运行 |
+
+> 如果目标服务器无法联网安装 Python/MySQL，需额外准备对应 ARM64 安装包一并刻录。
+
+#### MySQL 前置准备
+
+部署应用前，确保 MySQL 已运行并创建好数据库：
+
+```bash
+# 检查 MySQL 状态
+systemctl status mysql
+
+# 如未启动
+systemctl start mysql
+
+# 创建数据库
+mysql -u root -p -e "CREATE DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+#### 部署步骤
+
+```bash
+# 1. 将光盘/U盘内容复制到服务器
+cp -r /media/cdrom/deploy_package /opt/demo-report
+cd /opt/demo-report
+
+# 2. 赋予执行权限
+chmod +x deploy.sh
+
+# 3. 执行一键部署
+bash deploy.sh
+```
+
+脚本会依次执行：
+1. 创建 Python 虚拟环境
+2. 从本地 wheels 离线安装依赖
+3. 交互式配置 MySQL 连接信息（输入用户名、密码、主机、端口）
+4. 从 `.env.example` 创建 `.env` 并写入数据库连接串
+5. 提示配置 LLM API Key
+6. 启动后端服务
+
+#### 首次部署需手动配置
+
+首次运行 `deploy.sh` 后，需编辑 `.env` 文件：
+
+```bash
+vim /opt/demo-report/.env
+```
+
+必填项：
+- `DATABASE_URL` — 确认为实际 MySQL 连接信息（格式：`mysql+asyncmy://用户名:密码@主机:端口/demo_v3`）
+- `LLM_LIGHT_API_KEY` — 填入 LLM API 密钥
+- `LLM_HEAVY_API_KEY` — 填入 LLM API 密钥
+
+配置完成后再次运行 `bash deploy.sh` 即可启动服务。
+
+#### 手动部署（如不使用一键脚本）
+
+```bash
+cd /opt/demo-report
+
+# 1. 创建虚拟环境
+python3 -m venv venv
+source venv/bin/activate
+
+# 2. 离线安装依赖
+pip install --no-index --find-links=wheels -r requirements.txt
+
+# 3. 确保 MySQL 已运行并创建数据库
+# mysql -u root -p -e "CREATE DATABASE demo_v3 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# 4. 配置 .env
+cp .env.example .env
+vim .env
+# 修改 DATABASE_URL 为实际 MySQL 连接信息，例如：
+# DATABASE_URL=mysql+asyncmy://root:你的密码@localhost:3306/demo_v3
+# 如果 MySQL 在独立服务器：
+# DATABASE_URL=mysql+asyncmy://demo_user:你的密码@192.168.1.100:3306/demo_v3
+
+# 5. 启动后端
+nohup venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 > server.log 2>&1 &
+```
+
+### 13.6 离线部署检查清单
+
+- [ ] 目标服务器为 Linux ARM64 架构
+- [ ] Python 3.12+ 已安装
+- [ ] MySQL 已直接部署并运行
+- [ ] demo_v3 数据库已创建（字符集 utf8mb4）
+- [ ] deploy_package/ 目录完整复制到服务器
+- [ ] wheels/ 目录包含所有依赖的 .whl 文件
+- [ ] .env 已配置（DATABASE_URL 指向实际 MySQL、LLM API Key）
+- [ ] MySQL 连接正常：`mysql -u root -p -e "USE demo_v3;"`
+- [ ] 后端启动正常：`curl http://localhost:8001/api/health`
+- [ ] 浏览器访问 http://IP:8001 显示前端页面
+
+### 13.7 常见问题（离线部署）
+
+| 现象 | 原因 | 处理 |
+|------|------|------|
+| wheel 安装失败 | 架构不匹配 | 确认 wheels/ 下载时指定了 `--platform manylinux2014_aarch64` |
+| 数据库连接失败 | MySQL 未启动或连接信息错误 | 检查 `systemctl status mysql` 和 .env 中 DATABASE_URL |
+| MySQL 认证失败 | 用户名或密码错误 | 检查 DATABASE_URL 中的用户名密码，确认 MySQL 用户权限 |
+| MySQL 远程连接失败 | 未授权远程访问 | 在 MySQL 中执行 GRANT 语句，或修改 bind-address |
+| pip install 报缺包 | wheels 不完整 | 在开发机重新执行 `pip download` 补全 |
+| Python 版本不兼容 | 目标机 Python 版本过低 | 安装 Python 3.12+ 或在打包时指定对应版本 |

@@ -1,1 +1,77 @@
 @import "tailwindcss";
+
+.report-card {
+  max-width: 960px;
+  width: 90%;
+}
+
+.report-body {
+  font-size: 17px;
+  line-height: 1.8;
+  color: #374151;
+}
+
+.report-body h1 {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin: 0 0 16px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.report-body h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin: 20px 0 12px 0;
+  padding-left: 10px;
+  border-left: 3px solid #0f3460;
+}
+
+.report-body h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin: 14px 0 8px 0;
+}
+
+.report-body p {
+  text-indent: 2em;
+  margin: 8px 0;
+}
+
+.report-body ul,
+.report-body ol {
+  padding-left: 2em;
+  margin: 8px 0;
+}
+
+.report-body li {
+  margin: 4px 0;
+}
+
+.report-body strong {
+  font-weight: 700;
+  color: #0f3460;
+}
+
+.report-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.report-body th,
+.report-body td {
+  border: 1px solid #d1d5db;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.report-body th {
+  background-color: #f3f4f6;
+  font-weight: 600;
+}
