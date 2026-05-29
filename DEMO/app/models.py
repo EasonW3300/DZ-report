@@ -41,7 +41,7 @@ class Case(Base):
     raw_data: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
     is_leader: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
-    age_group: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    age_group: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     violation_start_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     violation_end_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     violation_duration: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
@@ -62,12 +62,12 @@ class Case(Base):
     mass_micro_corruption: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     damage_business_env: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     other_violation_type: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
-    specific_behavior: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    specific_behavior: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     violation_field: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     abuse_position: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     involve_amount: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     total_amount: Mapped[Optional[float]] = mapped_column(DECIMAL(12, 2), nullable=True)
-    amount_range: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    amount_range: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     voluntary_confession: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     refund_compensation: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
 

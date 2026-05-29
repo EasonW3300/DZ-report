@@ -1,0 +1,19 @@
+services:
+  mysql:
+    image: cinks8rndq3a20oujj.xuanyuan.run/library/mysql:8.0
+    container_name: report_jw_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: 520315866_Wang
+      MYSQL_DATABASE: demo_v3
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p520315866_Wang"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mysql_data:

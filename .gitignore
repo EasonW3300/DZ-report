@@ -65,6 +65,7 @@ DEMO/uploads/
 # Deploy packages (too large for Git)
 */deploy_package/wheels/
 */deploy_package_x86/wheels/
+DEMO/wheels_cp310/
 
 # Database files
 *.db
@@ -77,6 +78,20 @@ docs/superpowers/
 *.doc
 *.docx
 *.zip
+*.rpm
+*.tar.gz
+
+# Temp scripts
+DEMO/alter_table.py
+DEMO/check_cases.py
+DEMO/check_db.py
+DEMO/test_llm.py
+DEMO/generate_api_doc.py
+DEMO/diag_report.py
+DEMO/diag_report2.py
+
+# Office temp files
+~$*
 
 # JW_event (duplicate directory)
 JW_event/
