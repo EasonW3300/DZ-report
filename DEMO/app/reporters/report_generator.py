@@ -1,3 +1,19 @@
+"""
+报告生成模块——按地区生成 4 章纪律审查报告。
+
+四章结构：
+第1章—总体情况分析：案件总数、时间跨度、涉及人员概况
+第2章—类型分析报告：按违纪类型分类统计、数量占比、突出问题
+第3章—特点总结报告：归纳地区共性风险和制度漏洞
+第4章—廉政教育意见建议：针对性整改建议（具体、可操作）
+
+核心技术决策—超大案件量分批摘要：
+- 如果一个地区超过 CASES_THRESHOLD(20) 个案件，直接塞给 LLM 会超出上下文限制
+- _summarize_cases()：先按 30 个一批做摘要压缩，再拼接所有摘要，喂给四章生成
+- _build_stats_summary()：先生成纯统计摘要（总数、一把手数、违纪类型分布等），
+  这个不依赖 LLM，直接用代码算出来，保证基础数据准确
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -12,6 +28,7 @@ from app.prompts import load_prompt
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+# 四章报告的 LLM prompt 引导语
 CHAPTER_QUESTIONS = {
     1: "请生成该镇案件总体情况分析",
     2: "请生成该镇案件类型分析报告",
@@ -19,10 +36,14 @@ CHAPTER_QUESTIONS = {
     4: "请生成该镇廉政教育意见建议",
 }
 
+# 案件数量阈值：超过此值启用分批摘要模式，防止超出 LLM 上下文限制
 CASES_THRESHOLD = 20
 
 
 def format_cases_for_prompt(cases: list) -> str:
+    """将案件列表格式化为 LLM prompt 可用的结构化文本。
+    每个案件输出所有非空字段的"标签: 值"对，布尔字段转为"是/否"中文。
+    """
     lines = []
     for case in cases:
         case_lines = [f"案件{case.processing_id or case.id}："]
@@ -65,11 +86,34 @@ def format_cases_for_prompt(cases: list) -> str:
             ("party_discipline_penalty", "党纪处分档次"),
             ("voluntary_confession", "是否主动交代"),
             ("refund_compensation", "是否退缴退赔"),
+            ("personnel_level", "人员层级"),
+            ("position_category", "职务类别"),
+            ("has_discipline_violation", "是否有违纪行为"),
+            ("has_duty_crime", "是否有职务违法犯罪"),
+            ("has_other_crime", "是否有其他违法犯罪"),
+            ("violation_count_type", "单项/多项"),
+            ("discipline_violations_l1", "违纪一级罪名"),
+            ("discipline_violations_l2", "违纪二级罪名"),
+            ("duty_crimes_l1", "职务犯罪一级罪名"),
+            ("duty_crimes_l2", "职务犯罪二级罪名"),
+            ("other_crimes_l1", "其他犯罪一级罪名"),
+            ("other_crimes_l2", "其他犯罪二级罪名"),
+            ("eight_regulations_violated", "是否违反八项规定"),
+            ("eight_regulations_subtype", "八项规定子类型"),
+            ("case_summary", "案例描述"),
+            ("incident_year", "发案年份"),
+            ("incident_age", "发案年龄"),
+            ("incident_age_group", "发案年龄段"),
+            ("behavior_start_year", "行为起始年份"),
+            ("behavior_end_year", "行为结束年份"),
+            ("behavior_duration_years", "行为持续年数"),
+            ("violation_fields", "违纪违法领域"),
+            ("amount_tier", "金额区间(新)"),
         ]
         for attr, label in fields:
             val = getattr(case, attr, None)
             if val is not None and str(val).strip():
-                if isinstance(val, int) and attr not in ("processing_id", "violation_start_year", "violation_end_year", "violation_duration", "filing_year", "total_amount"):
+                if isinstance(val, int) and attr not in ("processing_id", "violation_start_year", "violation_end_year", "violation_duration", "filing_year", "total_amount", "incident_age", "behavior_start_year", "behavior_end_year", "behavior_duration_years"):
                     val = "是" if val == 1 else "否"
                 case_lines.append(f"  {label}: {val}")
         lines.append("\n".join(case_lines))
@@ -77,6 +121,10 @@ def format_cases_for_prompt(cases: list) -> str:
 
 
 def _build_stats_summary(cases: list) -> str:
+    """生成纯统计摘要（不依赖 LLM，代码直接计算）。
+    包含：总数、一把手数量、金额统计、纪律类型分布、违纪类型分布、
+    年份分布、违纪领域分布、处分分布。
+    """
     total = len(cases)
     leaders = sum(1 for c in cases if getattr(c, "is_leader", 0) == 1)
     has_amount = sum(1 for c in cases if getattr(c, "involve_amount", 0) == 1)
@@ -129,6 +177,55 @@ def _build_stats_summary(cases: list) -> str:
         if pd:
             penalty_counts[pd] = penalty_counts.get(pd, 0) + 1
 
+    personnel_level_counts = {}
+    for c in cases:
+        pl = getattr(c, "personnel_level", None)
+        if pl:
+            personnel_level_counts[pl] = personnel_level_counts.get(pl, 0) + 1
+
+    position_cat_counts = {}
+    for c in cases:
+        pc = getattr(c, "position_category", None)
+        if pc:
+            position_cat_counts[pc] = position_cat_counts.get(pc, 0) + 1
+
+    violation_count_type_counts = {}
+    for c in cases:
+        vct = getattr(c, "violation_count_type", None)
+        if vct:
+            violation_count_type_counts[vct] = violation_count_type_counts.get(vct, 0) + 1
+
+    new_field_counts = {}
+    for c in cases:
+        vf = getattr(c, "violation_fields", None)
+        if vf:
+            for field in vf.split(","):
+                field = field.strip()
+                if field:
+                    new_field_counts[field] = new_field_counts.get(field, 0) + 1
+
+    l1_counts = {}
+    for c in cases:
+        for attr in ("discipline_violations_l1", "duty_crimes_l1", "other_crimes_l1"):
+            val = getattr(c, attr, None)
+            if val:
+                for item in val.split(","):
+                    item = item.strip()
+                    if item:
+                        l1_counts[item] = l1_counts.get(item, 0) + 1
+
+    eight_subtype_counts = {}
+    for c in cases:
+        est = getattr(c, "eight_regulations_subtype", None)
+        if est:
+            eight_subtype_counts[est] = eight_subtype_counts.get(est, 0) + 1
+
+    incident_year_counts = {}
+    for c in cases:
+        iy = getattr(c, "incident_year", None)
+        if iy:
+            incident_year_counts[iy] = incident_year_counts.get(iy, 0) + 1
+
     lines = [f"【统计摘要】案件总数：{total}"]
     lines.append(f"一把手案件：{leaders}件")
     lines.append(f"涉及金额案件：{has_amount}件")
@@ -155,10 +252,41 @@ def _build_stats_summary(cases: list) -> str:
         parts = [f"{k}{v}件" for k, v in sorted(penalty_counts.items(), key=lambda x: -x[1])]
         lines.append(f"党纪处分分布：{', '.join(parts)}")
 
+    if personnel_level_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(personnel_level_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"人员层级分布：{', '.join(parts)}")
+
+    if position_cat_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(position_cat_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"职务类别分布：{', '.join(parts)}")
+
+    if violation_count_type_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(violation_count_type_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"单项/多项分布：{', '.join(parts)}")
+
+    if new_field_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(new_field_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"违纪违法领域分布(多选)：{', '.join(parts)}")
+
+    if l1_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(l1_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"一级罪名分布：{', '.join(parts)}")
+
+    if eight_subtype_counts:
+        parts = [f"{k}{v}件" for k, v in sorted(eight_subtype_counts.items(), key=lambda x: -x[1])]
+        lines.append(f"八项规定子类型分布：{', '.join(parts)}")
+
+    if incident_year_counts:
+        parts = [f"{k}年{v}件" for k, v in sorted(incident_year_counts.items())]
+        lines.append(f"发案年份分布：{', '.join(parts)}")
+
     return "\n".join(lines)
 
 
 async def _summarize_cases(cases: list, llm) -> str:
+    """超大案件量分批摘要：先按30个一批生成摘要，再拼接所有批次摘要。
+    解决大量案件超出 LLM 上下文限制的问题。
+    """
     stats = _build_stats_summary(cases)
     batch_size = 30
     all_summaries = [stats]
@@ -181,6 +309,9 @@ async def generate_chapter(
     cases_text: str,
     llm=None,
 ) -> Optional[str]:
+    """生成单章报告内容——调用 Heavy LLM，prompt 前加 /no_think 指令抑制思考输出。
+    返回空时自动重试一次。
+    """
     template = load_prompt(f"chapter{chapter_num}")
     question = CHAPTER_QUESTIONS[chapter_num]
     prompt = "/no_think\n" + template.format(question=question, mcpResult=cases_text)
@@ -202,6 +333,10 @@ async def generate_region_report(
     region: str,
     cases: list,
 ) -> dict:
+    """生成单个地区的完整4章报告。
+    当案件数超过 CASES_THRESHOLD(20) 时自动启用分批摘要模式。
+    四章串行生成（后一章可能依赖前一章内容）。
+    """
     llm = create_heavy_llm()
 
     if len(cases) > CASES_THRESHOLD:
