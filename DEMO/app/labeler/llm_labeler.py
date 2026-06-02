@@ -1,3 +1,20 @@
+"""
+LLM 打标模块——使用 Light 模型对案件进行 30+ 维度的分类打标。
+
+核心技术决策——为什么用 ||| 分隔符而不是 JSON：
+- LLM 输出 JSON 容易少括号、多逗号，解析直接挂
+- 用 ||| 这种自定义分隔符，一行一个键值对：|||key: value
+- 容错性高，单行解析失败不影响其他行
+- 解析逻辑见 parse_label_output()：按 ||| split 再按 : split
+
+打标流程：
+1. _case_to_dict() 将 Case ORM 对象转为字典
+2. build_label_prompt() 组装 prompt（模板+案件数据）
+3. 调用 Light LLM 获取输出（带重试，最多 LLM_MAX_RETRIES 次，指数退避）
+4. parse_label_output() 解析 ||| 分隔符格式的输出
+5. map_parsed_to_case() 将解析结果写入 Case 对象的对应字段
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -15,6 +32,7 @@ from app.models import Case
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+# 布尔字段的"是"值集合（用于解析 LLM 输出中的布尔标记）
 BOOL_YES = {"是", "true", "True", "1", "yes", "YES"}
 
 LABEL_FIELD_MAP = {
@@ -48,6 +66,29 @@ LABEL_FIELD_MAP = {
     "amount_range": "amount_range",
     "voluntary_confession": "voluntary_confession",
     "refund_compensation": "refund_compensation",
+    "personnel_level": "personnel_level",
+    "position_category": "position_category",
+    "has_discipline_violation": "has_discipline_violation",
+    "has_duty_crime": "has_duty_crime",
+    "has_other_crime": "has_other_crime",
+    "violation_count_type": "violation_count_type",
+    "discipline_violations_l1": "discipline_violations_l1",
+    "discipline_violations_l2": "discipline_violations_l2",
+    "duty_crimes_l1": "duty_crimes_l1",
+    "duty_crimes_l2": "duty_crimes_l2",
+    "other_crimes_l1": "other_crimes_l1",
+    "other_crimes_l2": "other_crimes_l2",
+    "eight_regulations_violated": "eight_regulations_violated",
+    "eight_regulations_subtype": "eight_regulations_subtype",
+    "case_summary": "case_summary",
+    "incident_year": "incident_year",
+    "incident_age": "incident_age",
+    "incident_age_group": "incident_age_group",
+    "behavior_start_year": "behavior_start_year",
+    "behavior_end_year": "behavior_end_year",
+    "behavior_duration_years": "behavior_duration_years",
+    "violation_fields": "violation_fields",
+    "amount_tier": "amount_tier",
 }
 
 BOOL_FIELDS = {
@@ -58,9 +99,15 @@ BOOL_FIELDS = {
     "other_duty_crime", "violate_laws_regulations", "mass_micro_corruption",
     "damage_business_env", "other_violation_type", "abuse_position",
     "involve_amount", "voluntary_confession", "refund_compensation",
+    "has_discipline_violation", "has_duty_crime", "has_other_crime",
+    "eight_regulations_violated",
 }
 
-INT_FIELDS = {"violation_start_year", "violation_end_year", "violation_duration"}
+INT_FIELDS = {
+    "violation_start_year", "violation_end_year", "violation_duration",
+    "incident_age", "behavior_start_year", "behavior_end_year",
+    "behavior_duration_years",
+}
 
 FLOAT_FIELDS = {"total_amount"}
 
@@ -130,6 +177,16 @@ def _case_to_dict(case: Case) -> dict:
         data["立案时间"] = str(case.filing_year)
     if case.processing_id:
         data["案件序号"] = str(case.processing_id)
+    if case.raw_data:
+        raw = case.raw_data
+        extra_keys = [
+            "违纪行为", "职务违法犯罪行为", "其他违法犯罪行为",
+            "工作单位及职务", "职级", "结案时间", "政务处分",
+        ]
+        for key in extra_keys:
+            val = raw.get(key)
+            if val and str(val).strip() and str(val).strip() not in ("无", "/", "—"):
+                data[key] = str(val)
     return data
 
 
