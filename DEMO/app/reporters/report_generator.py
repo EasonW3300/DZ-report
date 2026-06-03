@@ -314,7 +314,7 @@ async def generate_chapter(
     """
     template = load_prompt(f"chapter{chapter_num}")
     question = CHAPTER_QUESTIONS[chapter_num]
-    prompt = "/no_think\n" + template.format(question=question, mcpResult=cases_text)
+    prompt = template.format(question=question, mcpResult=cases_text)
 
     if llm is None:
         llm = create_heavy_llm()
