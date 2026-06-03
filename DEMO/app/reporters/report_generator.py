@@ -36,6 +36,14 @@ CHAPTER_QUESTIONS = {
     4: "请生成该镇廉政教育意见建议",
 }
 
+# 四章报告的章节大标题（拼接时由代码添加，不依赖 LLM 输出）
+CHAPTER_TITLES = {
+    1: "一、该镇案件总体情况",
+    2: "二、案件类型分析",
+    3: "三、案件特点总结",
+    4: "四、廉政教育意见建议",
+}
+
 # 案件数量阈值：超过此值启用分批摘要模式，防止超出 LLM 上下文限制
 CASES_THRESHOLD = 20
 
@@ -308,13 +316,20 @@ async def generate_chapter(
     chapter_num: int,
     cases_text: str,
     llm=None,
+    pre: str = "",
 ) -> Optional[str]:
     """生成单章报告内容——调用 Heavy LLM，prompt 前加 /no_think 指令抑制思考输出。
     返回空时自动重试一次。
+
+    Args:
+        chapter_num: 章节编号(1-4)
+        cases_text: 案件数据文本
+        llm: LLM 实例
+        pre: 前序章节内容，用于上下文传递
     """
     template = load_prompt(f"chapter{chapter_num}")
     question = CHAPTER_QUESTIONS[chapter_num]
-    prompt = template.format(question=question, mcpResult=cases_text)
+    prompt = template.format(question=question, mcpResult=cases_text, pre=pre)
 
     if llm is None:
         llm = create_heavy_llm()
@@ -346,10 +361,14 @@ async def generate_region_report(
         cases_text = format_cases_for_prompt(cases)
 
     chapters = {}
+    prev_content = ""  # 前序章节内容，用于上下文传递
     for chapter_num in range(1, 5):
         try:
-            content = await generate_chapter(chapter_num, cases_text, llm)
+            content = await generate_chapter(chapter_num, cases_text, llm, pre=prev_content)
             chapters[f"chapter{chapter_num}"] = content or ""
+            # 将当前章节内容追加到前序内容中，供后续章节参考
+            if content:
+                prev_content += f"\n\n【第{chapter_num}章】\n{content}"
         except Exception as e:
             logger.error(f"Failed to generate chapter {chapter_num} for {region}: {e}")
             chapters[f"chapter{chapter_num}"] = ""
@@ -358,7 +377,7 @@ async def generate_region_report(
     for chapter_num in range(1, 5):
         key = f"chapter{chapter_num}"
         if chapters.get(key):
-            full_parts.append(chapters[key])
+            full_parts.append(f"{CHAPTER_TITLES[chapter_num]}\n\n{chapters[key]}")
 
     chapters["full_report"] = "\n\n".join(full_parts)
     chapters["region"] = region
